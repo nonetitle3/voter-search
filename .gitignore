@@ -1,0 +1,5 @@
+pdfs/*.pdf
+data/records/*.json
+data/voters.js
+server.log
+__pycache__/
