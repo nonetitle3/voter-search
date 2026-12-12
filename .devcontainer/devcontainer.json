@@ -1,0 +1,10 @@
+{
+  "name": "voter-search",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install -r requirements.txt",
+  "postAttachCommand": "nohup python server.py --no-browser > server.log 2>&1 &",
+  "forwardPorts": [8765],
+  "portsAttributes": {
+    "8765": { "label": "Voter Search", "onAutoForward": "openBrowser", "visibility": "private" }
+  }
+}
