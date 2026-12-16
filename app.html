@@ -7,66 +7,68 @@
 <style>
   :root{
     --bg:#f6f7f4; --card:#ffffff; --ink:#1c2420; --muted:#66716a; --line:#dfe4de;
-    --brand:#0f6b4a; --brand-ink:#ffffff; --accent:#fff1b8; --chip:#e8f1ec;
+    --brand:#0f6b4a; --brand-ink:#ffffff; --accent:#fff1b8; --chip:#e8f1ec; --danger:#b3261e;
     --shadow:0 1px 2px rgba(20,40,30,.06),0 4px 14px rgba(20,40,30,.05);
   }
   @media (prefers-color-scheme: dark){
     :root{--bg:#121714;--card:#1a211d;--ink:#e8eeea;--muted:#9aa89f;--line:#2b352f;
-      --brand:#3fbf8a;--brand-ink:#08140e;--accent:#4a4216;--chip:#223029;--shadow:none}
+      --brand:#3fbf8a;--brand-ink:#08140e;--accent:#4a4216;--chip:#223029;--danger:#f2b8b5;--shadow:none}
   }
   *{box-sizing:border-box}
   html,body{margin:0}
   body{background:var(--bg);color:var(--ink);
     font:16px/1.55 "Noto Sans Bengali","Kalpurush","SolaimanLipi","Nirmala UI","Vrinda",system-ui,-apple-system,"Segoe UI",sans-serif}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 16px 48px}
-  header{padding:28px 0 8px}
-  h1{margin:0 0 4px;font-size:1.6rem;letter-spacing:.2px}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 16px 48px}
+  header{padding:26px 0 8px}
+  h1{margin:0 0 4px;font-size:1.6rem}
   .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .chip{background:var(--chip);color:var(--ink);border-radius:999px;padding:3px 12px;font-size:.85rem}
-  .chip b{font-weight:600}
+  .chip{background:var(--chip);border-radius:999px;padding:3px 12px;font-size:.85rem}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px}
   .searchrow{display:flex;gap:10px;flex-wrap:wrap}
-  .searchrow input[type=search]{flex:1 1 320px;font:inherit;font-size:1.1rem;padding:13px 16px;border:1.5px solid var(--line);
-    border-radius:10px;background:var(--bg);color:var(--ink);outline:none}
-  .searchrow input[type=search]:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
-  select,input[type=number],input[type=text]{font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-  button{font:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px}
+  input[type=search]{flex:1 1 320px;font:inherit;font-size:1.1rem;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);outline:none}
+  input[type=search]:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
+  select,input[type=number]{font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);max-width:100%}
+  button,.btn{font:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;text-decoration:none;display:inline-block}
+  button:disabled{opacity:.45;cursor:default}
   button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
-  button:hover{filter:brightness(.97)}
-  .filters{display:none;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);
-    grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  button.danger{color:var(--danger)}
+  .filters{display:none;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
   .filters.open{display:grid}
   .filters label{display:flex;flex-direction:column;font-size:.82rem;color:var(--muted);gap:4px}
-  .filters .pair{display:flex;gap:6px}
-  .filters .pair input{width:100%}
+  .pair{display:flex;gap:6px}.pair input{width:100%}
   .hint{color:var(--muted);font-size:.85rem;margin-top:10px}
+  .hint code{background:var(--chip);padding:1px 6px;border-radius:6px}
   .bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:18px 2px 10px}
-  .count{font-weight:600}
+  .count{font-weight:600}.count small{font-weight:400;color:var(--muted)}
   table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
   th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
-  th{font-size:.78rem;text-transform:none;color:var(--muted);background:color-mix(in srgb,var(--bg) 60%,var(--card));cursor:pointer;user-select:none;white-space:nowrap}
-  th.sorted::after{content:" ▲"}
-  th.sorted.desc::after{content:" ▼"}
+  th{font-size:.78rem;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+  th.sorted::after{content:" ▲"}th.sorted.desc::after{content:" ▼"}
   tr:last-child td{border-bottom:0}
   tbody tr:hover{background:color-mix(in srgb,var(--chip) 50%,transparent)}
-  td.num{color:var(--muted);font-variant-numeric:tabular-nums}
-  td.vno{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem;cursor:copy;white-space:nowrap}
-  td .sub{color:var(--muted);font-size:.85rem}
+  td.num{color:var(--muted)}
+  td.vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem;cursor:copy;white-space:nowrap}
+  .sub{color:var(--muted);font-size:.85rem}
   mark{background:var(--accent);color:inherit;border-radius:3px;padding:0 1px}
   .empty{padding:36px;text-align:center;color:var(--muted)}
-  .pager{display:flex;gap:8px;justify-content:center;margin-top:16px;align-items:center}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s}
+  .pager{display:flex;gap:8px;justify-content:center;margin-top:16px;align-items:center;flex-wrap:wrap}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
   .toast.on{opacity:1}
-  .drop{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;color:var(--muted);font-size:.9rem;margin-top:16px}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted);margin-top:12px}
   .drop.over{border-color:var(--brand);background:var(--chip)}
+  #log div{margin-top:4px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .warn{color:var(--danger)}
+  .stbl{margin-top:12px;overflow:auto}
+  .stbl table{box-shadow:none;font-size:.9rem}
   @media (max-width:760px){
-    table,thead,tbody,tr,td{display:block}
-    thead{display:none}
-    table{background:transparent;border:0;box-shadow:none}
-    tr{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:8px 4px;box-shadow:var(--shadow)}
-    td{border:0;padding:3px 12px}
-    td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:.8rem}
-    td.num{display:none}
+    #tbl,#tbl thead,#tbl tbody,#tbl tr,#tbl td{display:block}
+    #tbl thead{display:none}
+    #tbl{background:transparent;border:0;box-shadow:none}
+    #tbl tr{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:8px 4px;box-shadow:var(--shadow)}
+    #tbl td{border:0;padding:3px 12px}
+    #tbl td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:.8rem}
+    #tbl td.num{display:none}
   }
 </style>
 </head>
@@ -74,46 +76,38 @@
 <div class="wrap">
   <header>
     <h1>ভোটার তালিকা অনুসন্ধান</h1>
-    <div class="hint" style="margin:0">বাংলাদেশ নির্বাচন কমিশনের চূড়ান্ত ভোটার তালিকা (ছবি ছাড়া) · আপনার ডিভাইসেই চলে, কোনো তথ্য বাইরে যায় না</div>
+    <div class="hint" style="margin:0">আপনার নিজের ডিভাইস/Codespace-এই চলে · তথ্য কোথাও পাঠানো হয় না</div>
     <div class="meta" id="meta"></div>
   </header>
 
   <div class="panel">
     <div class="searchrow">
-      <input id="q" type="search" placeholder="নাম, পিতা/মাতার নাম, ভোটার নম্বর বা পেশা লিখুন…" autocomplete="off" autofocus>
+      <input id="q" type="search" placeholder="নাম, পিতা/মাতার নাম, ভোটার নম্বর, পেশা বা ঠিকানা লিখুন…" autocomplete="off" autofocus>
       <select id="field" title="কোথায় খুঁজবেন">
-        <option value="all">সব ঘরে</option>
-        <option value="name">শুধু নাম</option>
-        <option value="father">পিতার নাম</option>
-        <option value="mother">মাতার নাম</option>
-        <option value="voter_no">ভোটার নম্বর</option>
-        <option value="occupation">পেশা</option>
-        <option value="address">ঠিকানা</option>
+        <option value="all">সব ঘরে</option><option value="name">শুধু নাম</option><option value="father">পিতার নাম</option>
+        <option value="mother">মাতার নাম</option><option value="voter_no">ভোটার নম্বর</option>
+        <option value="occupation">পেশা</option><option value="address">ঠিকানা</option>
       </select>
       <button id="toggleF">ফিল্টার</button>
       <button id="reset">রিসেট</button>
     </div>
     <div class="filters" id="filters">
-      <label>পেশা <select id="fOcc"><option value="">সব</option></select></label>
-      <label>এলাকা <select id="fArea"><option value="">সব</option></select></label>
-      <label>বয়স (বছর)
-        <span class="pair"><input id="ageMin" type="number" min="0" max="120" placeholder="থেকে"><input id="ageMax" type="number" min="0" max="120" placeholder="পর্যন্ত"></span>
-      </label>
-      <label>জন্ম সাল
-        <span class="pair"><input id="yMin" type="number" min="1900" max="2100" placeholder="থেকে"><input id="yMax" type="number" min="1900" max="2100" placeholder="পর্যন্ত"></span>
-      </label>
-      <label>প্রতি পৃষ্ঠায়
-        <select id="pageSize"><option>25</option><option selected>50</option><option>100</option><option>200</option></select>
-      </label>
+      <label>তালিকা (PDF) <select id="source"><option value="">সব</option></select></label>
+      <label>ইউনিয়ন <select id="union"><option value="">সব</option></select></label>
+      <label>ভোটার এলাকা <select id="area"><option value="">সব</option></select></label>
+      <label>লিঙ্গ <select id="gender"><option value="">সব</option></select></label>
+      <label>পেশা <select id="occ"><option value="">সব</option></select></label>
+      <label>বয়স (বছর)<span class="pair"><input id="age_min" type="number" min="0" max="120" placeholder="থেকে"><input id="age_max" type="number" min="0" max="120" placeholder="পর্যন্ত"></span></label>
+      <label>জন্ম সাল<span class="pair"><input id="year_min" type="number" min="1900" max="2100" placeholder="থেকে"><input id="year_max" type="number" min="1900" max="2100" placeholder="পর্যন্ত"></span></label>
+      <label>প্রতি পৃষ্ঠায়<select id="size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label>
     </div>
-    <div class="hint">টিপস: একাধিক শব্দ দিলে সবগুলো মিলবে। বানানের ভিন্নতা (ি/ী, ু/ূ, শ/ষ/স/ছ, ন/ণ, য/জ) এবং “মোঃ/মোহাম্মদ” উপেক্ষা করা হয়।</div>
+    <div class="hint">একাধিক শব্দ দিলে সবগুলো মিলবে। নির্দিষ্ট ঘরে খুঁজতে লিখুন: <code>পিতা:আলী</code> <code>মাতা:খাতুন</code> <code>পেশা:কৃষক</code> <code>ঠিকানা:বড়মা</code> <code>নাম:রহিম</code> <code>ভোটার:0473</code>।
+      ি/ী, ু/ূ, শ/ষ/স, ন/ণ, য/জ এবং “মোঃ/মোহাম্মদ” পার্থক্য উপেক্ষা করা হয়।</div>
   </div>
 
   <div class="bar">
     <div class="count" id="count"></div>
-    <div style="display:flex;gap:8px">
-      <button id="csv">ফলাফল CSV</button>
-    </div>
+    <div><a class="btn" id="csv" href="#">ফলাফল CSV</a></div>
   </div>
 
   <table id="tbl">
@@ -124,275 +118,177 @@
     </tr></thead>
     <tbody id="rows"></tbody>
   </table>
-  <div id="empty" class="empty" style="display:none">কিছু পাওয়া যায়নি। অন্য বানানে বা কম শব্দে চেষ্টা করুন।</div>
+  <div id="empty" class="empty" style="display:none"></div>
   <div class="pager" id="pager"></div>
 
-  <div class="panel" id="mgr" style="margin-top:22px">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <b>PDF তালিকা যোগ / পরিচালনা</b>
-      <span id="mode" class="chip"></span>
-    </div>
+  <div class="panel" id="mgr" style="margin-top:26px">
+    <b>তালিকা (PDF) যোগ ও ডেটা ব্যবস্থাপনা</b>
     <div class="drop" id="drop">এখানে এক বা একাধিক <b>ভোটার তালিকার PDF</b> টেনে আনুন, অথবা
-      <label style="text-decoration:underline;cursor:pointer">বেছে নিন<input id="file" type="file" accept=".pdf,.json" multiple hidden></label></div>
+      <label style="text-decoration:underline;cursor:pointer">বেছে নিন<input id="file" type="file" accept=".pdf" multiple hidden></label></div>
     <div id="log" class="hint"></div>
-    <div id="srcwrap" style="overflow:auto;margin-top:10px"></div>
-    <div style="margin-top:10px;display:flex;gap:8px"><button id="rescan">pdfs/ ফোল্ডার আবার স্ক্যান</button></div>
+    <div class="stbl" id="srcwrap"></div>
+    <div id="outdated" class="hint warn" style="display:none">⚠ কিছু তালিকা পুরোনো পার্সারে পড়া। <button id="reparse">PDF থেকে নতুন করে পার্স করুন</button></div>
+    <div class="tools">
+      <a class="btn primary" href="/api/backup" download>ব্যাকআপ ডাউনলোড (.db)</a>
+      <label class="btn">ব্যাকআপ ফেরত আনুন<input id="restore" type="file" accept=".db" hidden></label>
+      <button id="rescan">pdfs/ ফোল্ডার আবার স্ক্যান</button>
+    </div>
+    <div class="hint">⚠ Codespace মুছে গেলে ডেটাও যায়। মাঝে মাঝে “ব্যাকআপ ডাউনলোড” করে রাখুন; পরে “ব্যাকআপ ফেরত আনুন” দিয়ে মিলিয়ে নিতে পারবেন।</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="data/voters.js"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
-let ALL = [];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const H={"X-Requested-With":"voter"};
+async function api(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{...H,...(opt.headers||{})}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+function toast(m){const el=$("#toast");el.textContent=m;el.classList.add("on");setTimeout(()=>el.classList.remove("on"),1800);}
+const bn=n=>Number(n).toLocaleString("bn-BD");
 
-/* ---------- normalisation for fuzzy Bangla matching ---------- */
-const BN2EN={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+/* ---- highlight (matches server folding closely enough for display) ---- */
 const FOLD={"ী":"ি","ূ":"ু","ণ":"ন","শ":"স","ষ":"স","ছ":"স","য":"জ","ৎ":"ত","ং":"ঙ","ৈ":"ই","ৌ":"উ"};
-const DROP=new Set(["্","ঃ","ঁ","\u200c","\u200d","়"]);
+const DROP=new Set(["্","ঃ","ঁ","‌","‍","়"]);
 const PUNCT=new Set([".",",",":",";","(",")","-","/","'",'"',"|"]);
-// returns {s: folded string, map: index into original for each folded char}
+const D2={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
 function fold(str){
-  str=(str||"").normalize("NFC");
-  let s="",map=[];
-  for(let i=0;i<str.length;i++){
-    let c=str[i];
-    if(DROP.has(c)) continue;
-    if(PUNCT.has(c)) c=" ";
-    if(c>="০"&&c<="৯") c=BN2EN[c];
-    c=FOLD[c]||c;
-    s+=c.toLowerCase(); map.push(i);
-  }
+  str=(str||"").normalize("NFC"); let s="",map=[];
+  for(let i=0;i<str.length;i++){let c=str[i]; if(DROP.has(c)) continue; if(PUNCT.has(c)) c=" "; c=D2[c]||c; c=FOLD[c]||c; s+=c.toLowerCase(); map.push(i);}
   return {s,map};
 }
-const HONOR_WORDS=["মোঃ","মো:","মোহাম্মদ","মোহাম্মাদ","মুহাম্মদ","মোহামদ","মোসাঃ","মোসাম্মত","মোসাম্মৎ","মোছাঃ","মোছাম্মত","মোছাম্মৎ","মোসা:","মোছা:"];
-const HONOR=new RegExp("(^| )("+[...new Set(HONOR_WORDS.map(w=>fold(w).s.trim()))].join("|")+")(?= |$)","g");
-function norm(str){ let x=fold(str).s.replace(/\s+/g," ").trim(); let p; do{p=x; x=x.replace(HONOR,"$1").trim();}while(p!==x); return x.replace(/\s+/g," "); }
-
-/* ---------- derived fields ---------- */
-const today=new Date();
-function ageOf(dob){
-  const m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(dob||""); if(!m) return null;
-  let a=today.getFullYear()-(+m[3]);
-  if(today.getMonth()+1<(+m[2])||(today.getMonth()+1===(+m[2])&&today.getDate()<(+m[1]))) a--;
-  return a;
-}
-function prep(arr){
-  arr.forEach(r=>{
-    r._age=ageOf(r.dob); r._year=+(r.dob||"").slice(-4)||null;
-    r._n={name:norm(r.name),father:norm(r.father),mother:norm(r.mother),occupation:norm(r.occupation),
-          address:norm(r.address),voter_no:(r.voter_no||"")};
-    r._k={};
-    r._n.all=[r._n.name,r._n.father,r._n.mother,r._n.occupation,r._n.address,r._n.voter_no,(r.dob||"")].join(" | ");
-  });
-  return arr;
-}
-
-/* ---------- UI state ---------- */
-let state={q:"",field:"all",occ:"",area:"",ageMin:null,ageMax:null,yMin:null,yMax:null,sort:"serial",desc:false,page:1,size:50};
-let RESULT=[];
-
-function fillSelects(){
-  const occ=[...new Set(ALL.map(r=>r.occupation).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"bn"));
-  const area=[...new Set(ALL.map(r=>r.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"bn"));
-  const keep=(sel,vals)=>{const v=sel.value; sel.innerHTML='<option value="">সব</option>'+vals.map(x=>`<option>${esc(x)}</option>`).join(""); sel.value=v;};
-  keep($("#fOcc"),occ); keep($("#fArea"),area);
-  const first=ALL[0]||{};
-  const chips=[["উপজেলা",first.upazila],["ইউনিয়ন",first.union],["ওয়ার্ড",first.ward],["ভোটার এলাকা",first.area&&(first.area+(first.area_no?" ("+first.area_no+")":""))],["মোট ভোটার",ALL.length]].filter(c=>c[1]);
-  $("#meta").innerHTML=chips.map(c=>`<span class="chip">${c[0]}: <b>${esc(String(c[1]))}</b></span>`).join("");
-}
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-
-const SKEL=x=>x.replace(/[ািুেো]/g,"");
-function search(loose){
-  const toks=norm(state.q).split(" ").filter(Boolean).map(t=>loose?SKEL(t):t);
-  const f=state.field;
-  let out=[];
-  for(const r of ALL){
-    if(state.occ&&r.occupation!==state.occ) continue;
-    if(state.area&&r.area!==state.area) continue;
-    if(state.ageMin!=null&&(r._age==null||r._age<state.ageMin)) continue;
-    if(state.ageMax!=null&&(r._age==null||r._age>state.ageMax)) continue;
-    if(state.yMin!=null&&(r._year==null||r._year<state.yMin)) continue;
-    if(state.yMax!=null&&(r._year==null||r._year>state.yMax)) continue;
-    let score=0;
-    if(toks.length){
-      const hay=loose?(r._k[f]??(r._k[f]=SKEL(r._n[f]))):r._n[f];
-      let ok=true;
-      for(const t of toks){
-        const i=hay.indexOf(t);
-        if(i<0){ok=false;break;}
-        // word-start matches rank higher
-        score+= (i===0||hay[i-1]===" ")?2:1;
-      }
-      if(!ok) continue;
-      if(f==="all"||f==="name"){ if(r._n.name===toks.join(" ")) score+=5; }
-    }
-    out.push([score,r]);
-  }
-  const k=state.sort, dir=state.desc?-1:1;
-  const hasQ=toks.length>0 && state.sort==="serial" && !state.userSorted;
-  out.sort((a,b)=>{
-    if(hasQ && b[0]!==a[0]) return b[0]-a[0];
-    const x=a[1][k], y=b[1][k];
-    if(k==="serial") return (x-y)*dir;
-    if(k==="dob"){ return ((a[1]._year||0)-(b[1]._year||0)||String(x).localeCompare(String(y)))*dir; }
-    return String(x).localeCompare(String(y),"bn")*dir;
-  });
-  if(!out.length&&!loose&&toks.length&&f!=="voter_no") return search(true);
-  RESULT=out.map(x=>x[1]);
-  state.loose=!!loose&&out.length>0;
-  state.page=1;
-  render();
-}
-
-function highlight(text, field){
+function hl(text,cellFields){
   text=text||"";
-  const toks=norm(state.q).split(" ").filter(Boolean);
-  if(state.loose||!toks.length||!(state.field==="all"||state.field===field)) return esc(text);
-  const {s,map}=fold(text);
-  const hit=new Array(text.length).fill(false);
-  for(const t of toks){
-    let i=-1;
-    while((i=s.indexOf(t,i+1))>=0){
-      const a=map[i], b=map[Math.min(i+t.length-1,map.length-1)];
-      for(let j=a;j<=b;j++) hit[j]=true;
-    }
-  }
+  const toks=(R.terms||[]).filter(([f])=>f==="all"||cellFields.includes(f)).map(x=>x[1]);
+  if(!toks.length) return esc(text);
+  const {s,map}=fold(text), hit=new Array(text.length).fill(false);
+  const MARK=/[\u0981-\u0983\u09BC\u09BE-\u09CD\u09D7]/;   // never cut between a letter and its vowel sign
+  for(const t of toks){let i=-1; while((i=s.indexOf(t,i+1))>=0){
+    let a=map[i],b=map[Math.min(i+t.length-1,map.length-1)];
+    while(a>0&&MARK.test(text[a])) a--;
+    while(b+1<text.length&&MARK.test(text[b+1])){b++; if(text[b]==="্"&&b+1<text.length) b++;}
+    for(let j=a;j<=b;j++) hit[j]=true;}}
   let out="",open=false;
   for(let i=0;i<text.length;i++){
-    if(hit[i]&&!open){out+="<mark>";open=true;}
-    if(!hit[i]&&open){out+="</mark>";open=false;}
+    if(hit[i]&&!open){out+="<mark>";open=true;} if(!hit[i]&&open){out+="</mark>";open=false;}
     out+=esc(text[i]);
   }
   return out+(open?"</mark>":"");
 }
 
+/* ---- state ---- */
+const KEYS=["q","field","source","union","area","gender","occ","age_min","age_max","year_min","year_max","sort","dir","page","size"];
+const S={q:"",field:"all",source:"",union:"",area:"",gender:"",occ:"",age_min:"",age_max:"",year_min:"",year_max:"",sort:"",dir:"asc",page:1,size:50};
+let R={terms:[],rows:[],total:0,pages:1,loose:false}, FAC=null, ctl=null, timer=null;
+const qs=()=>{const p=new URLSearchParams(); for(const k of KEYS) if(S[k]!==""&&S[k]!=null) p.set(k,S[k]); return p.toString();};
+
+async function run(){
+  ctl?.abort(); ctl=new AbortController();
+  try{
+    R=await (await fetch("/api/search?"+qs(),{signal:ctl.signal})).json();
+    S.page=R.page; render();
+  }catch(e){ if(e.name!=="AbortError") $("#count").textContent="ত্রুটি: "+e.message; }
+}
 function render(){
-  const total=RESULT.length, size=state.size, pages=Math.max(1,Math.ceil(total/size));
-  state.page=Math.min(state.page,pages);
-  const slice=RESULT.slice((state.page-1)*size,state.page*size);
-  $("#count").textContent=`${total.toLocaleString("bn-BD")} জন পাওয়া গেছে (মোট ${ALL.length.toLocaleString("bn-BD")} জনের মধ্যে)`+(state.loose?" · হুবহু মিল না পাওয়ায় স্বরচিহ্ন বাদ দিয়ে খোঁজা হয়েছে":"");
-  $("#rows").innerHTML=slice.map(r=>`<tr>
-    <td class="num" data-l="ক্রম">${r.serial}</td>
-    <td data-l="নাম"><b>${highlight(r.name,"name")}</b></td>
-    <td class="vno" data-l="ভোটার নং" title="কপি করতে ক্লিক করুন">${highlight(r.voter_no,"voter_no")}</td>
-    <td data-l="পিতা">${highlight(r.father,"father")}</td>
-    <td data-l="মাতা">${highlight(r.mother,"mother")}</td>
-    <td data-l="পেশা">${highlight(r.occupation,"occupation")}</td>
-    <td data-l="জন্ম">${esc(r.dob)}${r._age!=null?` <span class="sub">(${r._age} বছর)</span>`:""}</td>
-    <td data-l="ঠিকানা">${highlight(r.address,"address")}</td></tr>`).join("");
-  $("#empty").style.display=total?"none":"block";
-  $("#tbl").style.display=total?"":"none";
-  document.querySelectorAll("th").forEach(th=>{
-    th.classList.toggle("sorted",th.dataset.k===state.sort);
-    th.classList.toggle("desc",th.dataset.k===state.sort&&state.desc);
-  });
-  $("#pager").innerHTML=pages>1?
-    `<button ${state.page<=1?"disabled":""} data-p="${state.page-1}">‹ আগের</button>
-     <span>${state.page} / ${pages}</span>
-     <button ${state.page>=pages?"disabled":""} data-p="${state.page+1}">পরের ›</button>`:"";
+  const empty=$("#empty"), none=!R.total;
+  $("#count").innerHTML=`${bn(R.total)} জন পাওয়া গেছে <small>(মোট ${bn(FAC?FAC.total:0)} জনের মধ্যে)</small>`+
+    (R.loose?` <small>· হুবহু মিল না পাওয়ায় স্বরচিহ্ন বাদ দিয়ে খোঁজা হয়েছে</small>`:"");
+  $("#tbl").style.display=none?"none":"";
+  empty.style.display=none?"block":"none";
+  empty.textContent=(FAC&&FAC.total===0)?"এখনো কোনো তালিকা যোগ করা হয়নি। নিচের বক্সে PDF দিন।":"কিছু পাওয়া যায়নি। অন্য বানানে বা কম শব্দে চেষ্টা করুন।";
+  $("#rows").innerHTML=R.rows.map(r=>`<tr>
+    <td class="num" data-l="ক্রম">${r.serial??""}</td>
+    <td data-l="নাম"><b>${hl(r.name,["name"])}</b>${r.gender?` <span class="sub">${esc(r.gender)}</span>`:""}</td>
+    <td class="vno" data-l="ভোটার নং" title="কপি করতে ক্লিক করুন">${hl(r.voter_no,["no"])}</td>
+    <td data-l="পিতা">${hl(r.father,["father"])}</td>
+    <td data-l="মাতা">${hl(r.mother,["mother"])}</td>
+    <td data-l="পেশা">${hl(r.occupation,["occ"])}</td>
+    <td data-l="জন্ম">${esc(r.dob)}${r.age!=null?` <span class="sub">(${r.age} বছর)</span>`:""}</td>
+    <td data-l="ঠিকানা">${hl(r.address,["addr"])}<div class="sub">${esc([r.area,r.union].filter(Boolean).join(" · "))}</div></td></tr>`).join("");
+  document.querySelectorAll("#tbl th").forEach(th=>{th.classList.toggle("sorted",th.dataset.k===S.sort);th.classList.toggle("desc",th.dataset.k===S.sort&&S.dir==="desc");});
+  const p=R.page,n=R.pages;
+  $("#pager").innerHTML=n>1?`<button ${p<=1?"disabled":""} data-p="1">« প্রথম</button><button ${p<=1?"disabled":""} data-p="${p-1}">‹ আগের</button>
+    <span>${bn(p)} / ${bn(n)}</span><button ${p>=n?"disabled":""} data-p="${p+1}">পরের ›</button><button ${p>=n?"disabled":""} data-p="${n}">শেষ »</button>`:"";
+  $("#csv").href="/api/export.csv?"+qs();
 }
 
-/* ---------- events ---------- */
-let t=null;
-$("#q").addEventListener("input",e=>{state.q=e.target.value; state.userSorted=false; clearTimeout(t); t=setTimeout(()=>search(),120);});
-$("#field").addEventListener("change",e=>{state.field=e.target.value;search();});
-$("#toggleF").addEventListener("click",()=>$("#filters").classList.toggle("open"));
-const num=v=>v===""?null:+v;
-[["#fOcc","occ"],["#fArea","area"]].forEach(([id,k])=>$(id).addEventListener("change",e=>{state[k]=e.target.value;search();}));
-[["#ageMin","ageMin"],["#ageMax","ageMax"],["#yMin","yMin"],["#yMax","yMax"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{state[k]=num(e.target.value);search();}));
-$("#pageSize").addEventListener("change",e=>{state.size=+e.target.value;render();});
-$("#reset").addEventListener("click",()=>{
-  state={...state,q:"",field:"all",occ:"",area:"",ageMin:null,ageMax:null,yMin:null,yMax:null,sort:"serial",desc:false,userSorted:false};
-  ["#q","#ageMin","#ageMax","#yMin","#yMax"].forEach(i=>$(i).value=""); $("#field").value="all"; $("#fOcc").value=""; $("#fArea").value="";
-  search();
-});
-document.querySelector("thead").addEventListener("click",e=>{
-  const th=e.target.closest("th"); if(!th) return;
-  const k=th.dataset.k; state.desc=(state.sort===k)?!state.desc:false; state.sort=k; state.userSorted=true; search();
-});
-$("#pager").addEventListener("click",e=>{const b=e.target.closest("button[data-p]"); if(!b) return; state.page=+b.dataset.p; render(); scrollTo({top:0,behavior:"smooth"});});
-$("#rows").addEventListener("click",e=>{
-  const td=e.target.closest("td.vno"); if(!td) return;
-  navigator.clipboard?.writeText(td.textContent.trim()).then(()=>toast("ভোটার নম্বর কপি হয়েছে"));
-});
-function toast(m){const el=$("#toast");el.textContent=m;el.classList.add("on");setTimeout(()=>el.classList.remove("on"),1400);}
-
-$("#csv").addEventListener("click",()=>{
-  const cols=["serial","name","voter_no","father","mother","occupation","dob","address","union","area"];
-  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const csv="﻿"+[cols.join(",")].concat(RESULT.map(r=>cols.map(c=>q(r[c])).join(","))).join("\r\n");
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  a.download="voter-search-results.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-});
-
-/* ---------- data loading / PDF management ---------- */
-const SERVER=location.protocol.startsWith("http");
-function setData(arr){ ALL=prep(arr); fillSelects(); search(); }
-async function loadServer(){
-  setData(await (await fetch("/api/voters")).json());
-  const src=await (await fetch("/api/sources")).json();
-  $("#srcwrap").innerHTML=src.length?`<table><thead><tr><th>ফাইল</th><th>ভোটার</th><th>এলাকা</th><th>প্রকাশ</th><th></th></tr></thead><tbody>`+
-    src.map(x=>`<tr><td>${esc(x.name)}${Object.keys(x.unmapped||{}).length?' <span class="sub">⚠ অজানা গ্লিফ: '+esc(Object.keys(x.unmapped).join(", "))+'</span>':""}</td>
-    <td>${x.count}</td><td>${esc([x.upazila,x.union,x.area].filter(Boolean).join(" / "))}</td><td>${esc(x.published||"")}</td>
-    <td><button data-del="${x.id}">মুছুন</button></td></tr>`).join("")+`</tbody></table>`:"<div class='hint'>এখনো কোনো PDF যোগ করা হয়নি।</div>";
+/* ---- facets / sources ---- */
+function opts(sel,items,label){const cur=sel.value; sel.innerHTML='<option value="">সব</option>'+items.map(i=>`<option value="${esc(i.v)}">${esc(label?label(i):i.v)} (${bn(i.n)})</option>`).join(""); sel.value=cur;}
+async function loadFacets(){
+  FAC=await api("/api/facets");
+  opts($("#source"),FAC.sources,i=>i.label); opts($("#union"),FAC.unions); opts($("#area"),FAC.areas);
+  opts($("#gender"),FAC.genders); opts($("#occ"),FAC.occupations);
+  $("#meta").innerHTML=`<span class="chip">মোট ভোটার: <b>${bn(FAC.total)}</b></span><span class="chip">তালিকা: <b>${bn(FAC.sources.length)}</b> টি</span>`;
 }
+async function loadSources(){
+  const src=await api("/api/sources");
+  $("#outdated").style.display=src.some(x=>x.outdated)?"block":"none";
+  $("#srcwrap").innerHTML=src.length?`<table><thead><tr><th>ফাইল</th><th>লিঙ্গ</th><th>এলাকা</th><th>প্রকাশ</th><th>ভোটার</th><th>নতুন / হালনাগাদ / বাদ</th><th></th></tr></thead><tbody>`+
+    src.map(x=>`<tr><td>${esc(x.name)}${Object.keys(x.unmapped||{}).length?` <div class="sub warn">⚠ অজানা গ্লিফ: ${esc(Object.keys(x.unmapped).join(", "))}</div>`:""}</td>
+    <td>${esc(x.gender||"")}</td><td>${esc([x.upazila,x.union_name,x.area].filter(Boolean).join(" / "))}</td><td>${esc(x.published||"")}</td>
+    <td>${bn(x.voters)}/${bn(x.parsed)}</td><td>${bn(x.new_count)} / ${bn(x.updated)} / ${bn(x.skipped)}</td>
+    <td><button class="danger" data-del="${esc(x.id)}">মুছুন</button></td></tr>`).join("")+`</tbody></table>`:"";
+}
+async function refreshAll(){await Promise.all([loadFacets(),loadSources()]); await run();}
+
+/* ---- upload ---- */
 async function uploadPDFs(files){
   const log=$("#log"); log.innerHTML="";
   for(const f of files){
-    const line=document.createElement("div"); line.textContent="⏳ "+f.name+" …"; log.appendChild(line);
+    const line=document.createElement("div"); line.textContent="⏳ "+f.name+" … (বড় ফাইলে কয়েক সেকেন্ড লাগে)"; log.appendChild(line);
     try{
-      const r=await fetch("/api/upload",{method:"POST",headers:{"X-Filename":encodeURIComponent(f.name)},body:f});
-      const j=await r.json();
-      if(!r.ok) line.textContent="❌ "+f.name+": "+(j.error||r.status);
-      else if(j.status==="already") line.textContent="↺ "+f.name+": আগেই যোগ করা আছে";
-      else if(j.status==="no_records") line.textContent="⚠ "+f.name+": কোনো ভোটার রেকর্ড পাওয়া যায়নি (ভিন্ন ফরম্যাট?)";
-      else line.textContent="✅ "+f.name+": "+j.count+" জন যোগ হয়েছে"+(Object.keys(j.unmapped||{}).length?" (অজানা গ্লিফ: "+Object.keys(j.unmapped).join(", ")+")":"");
-    }catch(e){ line.textContent="❌ "+f.name+": "+e; }
+      const j=await api("/api/upload",{method:"POST",headers:{"X-Filename":encodeURIComponent(f.name)},body:f});
+      if(j.status==="already") line.textContent="↺ "+f.name+": আগেই যোগ করা আছে";
+      else if(j.status==="no_records") line.textContent="⚠ "+f.name+": কোনো ভোটার রেকর্ড পাওয়া যায়নি (ভিন্ন লেআউট?)";
+      else line.textContent=`✅ ${f.name}: ${j.count} জন পড়া হয়েছে — নতুন ${j.new}, হালনাগাদ ${j.updated}, আগে থেকে ছিল ${j.skipped}`+(Object.keys(j.unmapped||{}).length?` · ⚠ অজানা গ্লিফ: ${Object.keys(j.unmapped).join(", ")}`:"");
+    }catch(e){ line.textContent="❌ "+f.name+": "+e.message; }
   }
-  await loadServer(); toast("তালিকা হালনাগাদ হয়েছে");
+  await refreshAll();
 }
-async function loadJSON(files){
-  let added=0;
-  for(const f of files){
-    try{
-      const arr=JSON.parse(await f.text()); if(!Array.isArray(arr)) continue;
-      const have=new Set(ALL.map(r=>r.voter_no));
-      const fresh=arr.filter(r=>r&&r.voter_no&&!have.has(r.voter_no));
-      added+=fresh.length; ALL=ALL.concat(prep(fresh));
-    }catch(_){}
-  }
-  fillSelects(); search(); toast(added?added+" জন যোগ হয়েছে":"নতুন কোনো এন্ট্রি নেই");
-}
-function handleFiles(files){
-  files=[...files];
-  const pdfs=files.filter(f=>/\.pdf$/i.test(f.name)), js=files.filter(f=>/\.json$/i.test(f.name));
-  if(pdfs.length){ if(SERVER) uploadPDFs(pdfs); else toast("PDF যোগ করতে server.py চালান (অথবা pdfs/ ফোল্ডারে রেখে build_all.py)"); }
-  if(js.length) loadJSON(js);
-}
-$("#file").addEventListener("change",e=>handleFiles(e.target.files));
+$("#file").addEventListener("change",e=>{uploadPDFs([...e.target.files]);e.target.value="";});
 const drop=$("#drop");
 ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
-drop.addEventListener("drop",e=>handleFiles(e.dataTransfer.files));
+drop.addEventListener("drop",e=>uploadPDFs([...e.dataTransfer.files].filter(f=>/\.pdf$/i.test(f.name))));
 $("#srcwrap").addEventListener("click",async e=>{
   const b=e.target.closest("button[data-del]"); if(!b) return;
-  if(!confirm("এই তালিকাটি সরানো হবে। নিশ্চিত?")) return;
-  await fetch("/api/sources/"+b.dataset.del,{method:"DELETE"}); loadServer();
+  if(!confirm("এই তালিকা ও এর ভোটারদের সরানো হবে। নিশ্চিত?")) return;
+  await api("/api/sources/"+b.dataset.del,{method:"DELETE"}); refreshAll();
 });
-$("#rescan").addEventListener("click",async()=>{ await fetch("/api/rescan",{method:"POST"}); loadServer(); });
-async function boot(){
-  if(SERVER){ $("#mode").textContent="সার্ভার মোড · PDF আপলোড চালু"; await loadServer(); }
-  else{
-    $("#mode").textContent="ফাইল মোড · data/voters.js থেকে পড়ছে";
-    $("#rescan").style.display="none";
-    setData(window.VOTERS||[]);
-  }
-}
-boot();
+$("#rescan").addEventListener("click",async()=>{try{const r=await api("/api/rescan",{method:"POST"}); toast(r.length+" টি ফাইল দেখা হয়েছে");}catch(e){toast(e.message);} refreshAll();});
+$("#reparse").addEventListener("click",async()=>{
+  toast("পার্স হচ্ছে… একটু অপেক্ষা করুন");
+  try{const r=await api("/api/reparse",{method:"POST"}); toast(r.reparsed.length+" টি তালিকা হালনাগাদ"+(r.missing_pdf.length?` · ${r.missing_pdf.length} টির PDF পাওয়া যায়নি (আবার আপলোড করুন)`:""));}catch(e){toast(e.message);}
+  refreshAll();
+});
+$("#restore").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{const j=await api("/api/restore",{method:"POST",body:f}); toast(j.added+" জন নতুন যোগ হয়েছে");}catch(err){toast(err.message);}
+  refreshAll();
+});
+
+/* ---- controls ---- */
+$("#q").addEventListener("input",e=>{S.q=e.target.value;S.page=1;S.sort="";clearTimeout(timer);timer=setTimeout(run,120);});
+["field","source","union","area","gender","occ","size"].forEach(k=>$("#"+k).addEventListener("change",e=>{S[k]=e.target.value;S.page=1;run();}));
+["age_min","age_max","year_min","year_max"].forEach(k=>$("#"+k).addEventListener("input",e=>{S[k]=e.target.value;S.page=1;clearTimeout(timer);timer=setTimeout(run,200);}));
+$("#toggleF").addEventListener("click",()=>$("#filters").classList.toggle("open"));
+$("#reset").addEventListener("click",()=>{
+  Object.assign(S,{q:"",field:"all",source:"",union:"",area:"",gender:"",occ:"",age_min:"",age_max:"",year_min:"",year_max:"",sort:"",dir:"asc",page:1});
+  $("#q").value=""; ["field","source","union","area","gender","occ","age_min","age_max","year_min","year_max"].forEach(k=>$("#"+k).value=(k==="field"?"all":"")); run();
+});
+document.querySelector("#tbl thead").addEventListener("click",e=>{
+  const th=e.target.closest("th"); if(!th) return; const k=th.dataset.k;
+  S.dir=(S.sort===k&&S.dir==="asc")?"desc":"asc"; S.sort=k; S.page=1; run();
+});
+$("#pager").addEventListener("click",e=>{const b=e.target.closest("button[data-p]"); if(!b) return; S.page=+b.dataset.p; run(); scrollTo({top:0,behavior:"smooth"});});
+$("#rows").addEventListener("click",e=>{const td=e.target.closest("td.vno"); if(!td) return; navigator.clipboard?.writeText(td.textContent.trim()).then(()=>toast("ভোটার নম্বর কপি হয়েছে"));});
+
+refreshAll();
 </script>
 </body>
 </html>

@@ -99,7 +99,8 @@ def reorder(s):
             out.append("র্"); i += 1
         else:
             out.append(ch); i += 1
-    return "".join(out)
+    # chandrabindu is drawn above the consonant, so the font stores it before the aa-kar: খঁা -> খাঁ
+    return re.sub("ঁ([া-ৌ])", r"\1ঁ", "".join(out))
 
 
 BN = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
@@ -147,6 +148,12 @@ def parse_pdf(path, report):
         if m:
             meta[key] = m.group(1)
 
+    head = full[:800]
+    for g in ("পুরুষ", "মহিলা", "হিজড়া"):
+        if g in head:
+            meta["gender"] = g
+            break
+
     for m in REC.finditer(full):
         d = {k: clean_text(v) for k, v in m.groupdict().items()}
         d["serial"] = int(m.group(1).translate(BN))
@@ -157,6 +164,7 @@ def parse_pdf(path, report):
         d["voter_no"] = d["voter_no"].translate(BN)
         d["dob"] = d["dob"].translate(BN)
         d["source"] = path.split("/")[-1]
+        d["gender"] = meta.get("gender", "")
         d.update({k: v for k, v in meta.items() if k in ("union", "area", "area_no", "ward", "upazila")})
         for k in ("area_no", "ward"):
             d[k] = d.get(k, "").translate(BN)
