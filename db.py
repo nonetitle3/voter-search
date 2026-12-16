@@ -286,6 +286,11 @@ def _int(v):
 
 def _build(p, loose):
     terms = parse_query(p.get("q", ""), p.get("field", "all") or "all")
+    # separate boxes (name / father / mother / voter no / address / occupation) are all ANDed together
+    for key, fld in (("name", "name"), ("father", "father"), ("mother", "mother"),
+                     ("no", "no"), ("addr", "addr"), ("occq", "occ")):
+        if p.get(key):
+            terms += parse_query(p[key], fld)
     where, wp, score, sp = ["1=1"], [], [], []
     for f, t in terms:
         if f == "no":
