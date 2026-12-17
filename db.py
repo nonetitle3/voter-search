@@ -15,7 +15,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "data")
 PDFS = os.path.join(BASE, "pdfs")
 DB_PATH = os.environ.get("VOTER_DB", os.path.join(DATA, "voters.db"))
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 PARSER_VERSION = 2   # bump whenever build_voter_index.py output changes
 WLOCK = threading.RLock()
 _tl = threading.local()
@@ -27,7 +27,8 @@ VOTER_COLS = (["voter_no", "serial", "name", "father", "mother", "occupation", "
                "birth_year", "gender", "address", "upazila", "union_name", "ward", "area", "area_no",
                "pub_iso", "source_id"]
               + [f"{f}_n" for f in TEXT_FIELDS] + ["all_n"]
-              + [f"{f}_k" for f in TEXT_FIELDS] + ["all_k"])
+              + [f"{f}_k" for f in TEXT_FIELDS] + ["all_k"]
+              + ["village", "para", "district", "village_n", "village_k"])
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sources(
@@ -42,13 +43,58 @@ CREATE TABLE IF NOT EXISTS voters(
   ward TEXT, area TEXT, area_no TEXT, pub_iso TEXT,
   source_id TEXT REFERENCES sources(id) ON DELETE CASCADE,
   name_n TEXT, father_n TEXT, mother_n TEXT, occ_n TEXT, addr_n TEXT, all_n TEXT,
-  name_k TEXT, father_k TEXT, mother_k TEXT, occ_k TEXT, addr_k TEXT, all_k TEXT);
+  name_k TEXT, father_k TEXT, mother_k TEXT, occ_k TEXT, addr_k TEXT, all_k TEXT,
+  village TEXT, para TEXT, district TEXT, village_n TEXT, village_k TEXT);
 CREATE INDEX IF NOT EXISTS ix_v_source ON voters(source_id);
 CREATE INDEX IF NOT EXISTS ix_v_occ ON voters(occupation);
 CREATE INDEX IF NOT EXISTS ix_v_area ON voters(area);
 CREATE INDEX IF NOT EXISTS ix_v_year ON voters(birth_year);
 CREATE INDEX IF NOT EXISTS ix_v_name ON voters(name_n);
 """
+
+
+# ------------------------------------------------------------------ address
+_JUNK = re.compile(r"^[.\-#\s]*$|^প্রযোজ্য নয়$")
+
+
+def split_address(addr):
+    """'০৩, বড়মা, মুক্তাগাছা, ময়মনসিংহ' -> (village, para/house, district).
+    Voter-list addresses are '[para/house,] village, upazila, district'."""
+    parts = [p.strip() for p in (addr or "").split(",")]
+    parts = [p for p in parts if p and not _JUNK.match(p)]
+    district = parts[-1] if parts else ""
+    village = parts[-3] if len(parts) >= 3 else ""
+    # a bare 1-2 digit number is just the ward repeated, not a house number
+    extra = [p for p in parts[:-3] if not re.fullmatch(r"[০-৯0-9]{1,2}", p)]
+    return village, ", ".join(extra), district
+
+
+def _upgrade(c):
+    """Bring a database created by an older version up to date (adds + fills the address columns)."""
+    with WLOCK, c:
+        have = {r[1] for r in c.execute("PRAGMA table_info(voters)")}
+        for col in ("village", "para", "district", "village_n", "village_k"):
+            if col not in have:
+                c.execute(f"ALTER TABLE voters ADD COLUMN {col} TEXT")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_v_ward ON voters(ward)")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_v_village ON voters(village_n)")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_v_upazila ON voters(upazila)")
+        c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    backfill_address()
+
+
+def backfill_address():
+    c = conn()
+    rows = c.execute("SELECT voter_no, address FROM voters WHERE village IS NULL").fetchall()
+    if not rows:
+        return 0
+    with WLOCK, c:
+        for r in rows:
+            v, e, dist = split_address(r["address"])
+            vn = norm(v)
+            c.execute("UPDATE voters SET village=?, para=?, district=?, village_n=?, village_k=? WHERE voter_no=?",
+                      (v, e, dist, vn, skel(vn), r["voter_no"]))
+    return len(rows)
 
 
 # ------------------------------------------------------------------ connection / init
@@ -80,7 +126,7 @@ def init():
     c = conn()
     with WLOCK, c:
         c.executescript(SCHEMA)
-        c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    _upgrade(c)
     migrate_v1()
 
 
@@ -132,6 +178,9 @@ def make_row(rec, meta, source_id, gender, pub_iso):
     for f in TEXT_FIELDS:
         d[f"{f}_n"] = n[f]
         d[f"{f}_k"] = skel(n[f])
+    d["village"], d["para"], d["district"] = split_address(d["address"])
+    d["village_n"] = norm(d["village"])
+    d["village_k"] = skel(d["village_n"])
     d["all_n"] = " ".join([n["name"], n["father"], n["mother"], n["occ"], n["addr"],
                            d["voter_no"], fold(d["dob"]).strip()])
     d["all_k"] = skel(d["all_n"])
@@ -237,6 +286,11 @@ def facets():
         "occupations": q("SELECT occupation AS v, count(*) AS n FROM voters WHERE occupation<>'' "
                          "GROUP BY occupation ORDER BY n DESC, v"),
         "areas": q("SELECT area AS v, count(*) AS n FROM voters WHERE area<>'' GROUP BY area ORDER BY v"),
+        "wards": q("SELECT ward AS v, count(*) AS n FROM voters WHERE ward<>'' GROUP BY ward "
+                   "ORDER BY length(ward), ward"),
+        "upazilas": q("SELECT upazila AS v, count(*) AS n FROM voters WHERE upazila<>'' GROUP BY upazila ORDER BY v"),
+        "villages": q("SELECT village AS v, count(*) AS n FROM voters WHERE village<>'' "
+                      "GROUP BY village ORDER BY n DESC, v LIMIT 1000"),
         "unions": q("SELECT union_name AS v, count(*) AS n FROM voters WHERE union_name<>'' "
                     "GROUP BY union_name ORDER BY v"),
         "genders": q("SELECT gender AS v, count(*) AS n FROM voters WHERE gender<>'' GROUP BY gender"),
@@ -249,10 +303,10 @@ ALIAS = {"name": "name", "নাম": "name", "father": "father", "পিতা"
          "mother": "mother", "মাতা": "mother", "মা": "mother",
          "occ": "occ", "occupation": "occ", "পেশা": "occ",
          "addr": "addr", "address": "addr", "ঠিকানা": "addr",
-         "no": "no", "voter": "no", "voter_no": "no", "ভোটার": "no", "নং": "no"}
+         "village": "village", "গ্রাম": "village", "no": "no", "voter": "no", "voter_no": "no", "ভোটার": "no", "নং": "no"}
 SORTS = {"serial": "v.serial", "name": "v.name_n", "voter_no": "v.voter_no", "father": "v.father_n",
          "mother": "v.mother_n", "occupation": "v.occ_n", "dob": "v.dob_iso", "address": "v.addr_n",
-         "area": "v.area"}
+         "area": "v.area", "village": "v.village_n"}
 
 
 def parse_query(q, default="all"):
@@ -288,7 +342,7 @@ def _build(p, loose):
     terms = parse_query(p.get("q", ""), p.get("field", "all") or "all")
     # separate boxes (name / father / mother / voter no / address / occupation) are all ANDed together
     for key, fld in (("name", "name"), ("father", "father"), ("mother", "mother"),
-                     ("no", "no"), ("addr", "addr"), ("occq", "occ")):
+                     ("no", "no"), ("addr", "addr"), ("occq", "occ"), ("village", "village")):
         if p.get(key):
             terms += parse_query(p[key], fld)
     where, wp, score, sp = ["1=1"], [], [], []
@@ -308,7 +362,8 @@ def _build(p, loose):
     if names and not loose:
         score.append("(CASE WHEN v.name_n=? THEN 5 ELSE 0 END)"); sp.append(" ".join(names))
     for key, col in (("occ", "v.occupation"), ("area", "v.area"), ("union", "v.union_name"),
-                     ("source", "v.source_id"), ("gender", "v.gender")):
+                     ("source", "v.source_id"), ("gender", "v.gender"), ("ward", "v.ward"),
+                     ("upazila", "v.upazila"), ("district", "v.district")):
         if p.get(key):
             where.append(f"{col}=?"); wp.append(p[key])
     a, b = _int(p.get("age_min")), _int(p.get("age_max"))
@@ -346,11 +401,12 @@ def _row(r):
     return {"voter_no": d["voter_no"], "serial": d["serial"], "name": d["name"], "father": d["father"],
             "mother": d["mother"], "occupation": d["occupation"], "dob": d["dob"], "age": _age(d["dob_iso"]),
             "address": d["address"], "gender": d["gender"], "upazila": d["upazila"], "union": d["union_name"],
-            "ward": d["ward"], "area": d["area"], "source": d["source"]}
+            "ward": d["ward"], "area": d["area"], "source": d["source"],
+            "village": d["village"], "para": d["para"], "district": d["district"]}
 
 
 SELECT = ("SELECT v.voter_no,v.serial,v.name,v.father,v.mother,v.occupation,v.dob,v.dob_iso,v.address,"
-          "v.gender,v.upazila,v.union_name,v.ward,v.area,s.name AS source "
+          "v.gender,v.upazila,v.union_name,v.ward,v.area,v.village,v.para,v.district,s.name AS source "
           "FROM voters v LEFT JOIN sources s ON s.id=v.source_id")
 
 
@@ -373,8 +429,8 @@ def search(p):
             "terms": [] if loose else terms, "rows": [_row(r) for r in rows]}
 
 
-EXPORT_COLS = ["serial", "name", "voter_no", "father", "mother", "occupation", "dob", "age", "address",
-               "gender", "upazila", "union", "ward", "area", "source"]
+EXPORT_COLS = ["serial", "name", "voter_no", "father", "mother", "occupation", "dob", "age", "village", "ward",
+               "para", "address", "union", "area", "upazila", "district", "gender", "source"]
 
 
 def export_csv(p):
@@ -430,4 +486,5 @@ def restore_merge(path):
                 c.execute("UPDATE sources SET voters=(SELECT count(*) FROM voters v WHERE v.source_id=sources.id)")
         finally:
             c.execute("DETACH DATABASE bk")
+    backfill_address()      # backups from older versions have no village/para columns
     return after - before

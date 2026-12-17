@@ -15,6 +15,9 @@ import ingest
 PORT = int(os.environ.get("PORT", 8765))
 APP = os.path.join(db.BASE, "app.html")
 MAX_UPLOAD = 300 * 1024 * 1024
+PAGES = {"/upload": ("upload.html", "text/html; charset=utf-8"),
+         "/common.css": ("common.css", "text/css; charset=utf-8"),
+         "/common.js": ("common.js", "application/javascript; charset=utf-8")}
 
 
 class H(BaseHTTPRequestHandler):
@@ -65,6 +68,9 @@ class H(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 return self._send(200, open(APP, "rb").read(), "text/html; charset=utf-8")
+            if path in PAGES:   # fixed whitelist: upload page + shared css/js
+                fn, ctype = PAGES[path]
+                return self._send(200, open(os.path.join(db.BASE, fn), "rb").read(), ctype)
             if path == "/api/search":
                 return self._send(200, db.search(p))
             if path == "/api/facets":

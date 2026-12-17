@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF আপলোড ও ডেটা</title>
+<link rel="stylesheet" href="/common.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <nav id="nav"></nav>
+    <h1>PDF আপলোড ও ডেটা ব্যবস্থাপনা</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div class="panel">
+    <h2>১. ভোটার তালিকার PDF যোগ করুন</h2>
+    <div class="drop" id="drop">এখানে এক বা একাধিক <b>PDF</b> টেনে আনুন, অথবা
+      <label style="text-decoration:underline;cursor:pointer">বেছে নিন<input id="file" type="file" accept=".pdf" multiple hidden></label>
+      <div class="sub" style="margin-top:6px">একই PDF আবার দিলে বাদ যাবে · বড় ফাইলে কয়েক সেকেন্ড লাগে</div></div>
+    <div id="log" class="hint"></div>
+  </div>
+
+  <div class="panel">
+    <h2>২. যোগ করা তালিকা</h2>
+    <div id="outdated" class="hint warn" style="display:none">⚠ কিছু তালিকা পুরোনো পার্সারে পড়া। <button id="reparse">PDF থেকে নতুন করে পার্স করুন</button></div>
+    <div class="stbl" id="srcwrap"></div>
+    <div class="row"><button id="rescan">pdfs/ ফোল্ডার আবার স্ক্যান</button></div>
+  </div>
+
+  <div class="panel">
+    <h2>৩. ব্যাকআপ</h2>
+    <div class="row" style="margin-top:0">
+      <a class="btn primary" href="/api/backup" download>ব্যাকআপ ডাউনলোড (.db)</a>
+      <label class="btn">ব্যাকআপ ফেরত আনুন<input id="restore" type="file" accept=".db" hidden></label>
+    </div>
+    <div class="hint">⚠ Codespace মুছে গেলে ডেটাও যায়। মাঝে মাঝে ব্যাকআপ ডাউনলোড করে রাখুন; “ফেরত আনুন” শুধু নতুন ভোটার যোগ করে, আগেরগুলো মুছে না।</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/common.js"></script>
+<script>
+nav("u");
+async function loadSources(){
+  const [src,fac]=await Promise.all([api("/api/sources"),api("/api/facets")]);
+  $("#meta").innerHTML=`<span class="chip">মোট ভোটার: <b>${bn(fac.total)}</b></span><span class="chip">তালিকা: <b>${bn(src.length)}</b> টি</span>`;
+  $("#outdated").style.display=src.some(x=>x.outdated)?"block":"none";
+  $("#srcwrap").innerHTML=src.length?`<table><thead><tr><th>ফাইল</th><th>লিঙ্গ</th><th>এলাকা</th><th>ওয়ার্ড</th><th>প্রকাশ</th><th>ভোটার</th><th>নতুন / হালনাগাদ / বাদ</th><th></th></tr></thead><tbody>`+
+    src.map(x=>`<tr><td>${esc(x.name)}${Object.keys(x.unmapped||{}).length?` <div class="sub warn">⚠ অজানা গ্লিফ: ${esc(Object.keys(x.unmapped).join(", "))}</div>`:""}</td>
+    <td>${esc(x.gender||"")}</td><td>${esc([x.upazila,x.union_name,x.area].filter(Boolean).join(" / "))}</td><td>${esc(x.ward||"")}</td><td>${esc(x.published||"")}</td>
+    <td>${bn(x.voters)}/${bn(x.parsed)}</td><td>${bn(x.new_count)} / ${bn(x.updated)} / ${bn(x.skipped)}</td>
+    <td><button class="danger" data-del="${esc(x.id)}">মুছুন</button></td></tr>`).join("")+`</tbody></table>`:"<div class='hint'>এখনো কোনো PDF যোগ করা হয়নি।</div>";
+}
+async function uploadPDFs(files){
+  const log=$("#log"); log.innerHTML="";
+  for(const f of files){
+    const line=document.createElement("div"); line.textContent="⏳ "+f.name+" …"; log.appendChild(line);
+    try{
+      const j=await api("/api/upload",{method:"POST",headers:{"X-Filename":encodeURIComponent(f.name)},body:f});
+      if(j.status==="already") line.textContent="↺ "+f.name+": আগেই যোগ করা আছে";
+      else if(j.status==="no_records") line.textContent="⚠ "+f.name+": কোনো ভোটার রেকর্ড পাওয়া যায়নি (ভিন্ন লেআউট?)";
+      else line.textContent=`✅ ${f.name}: ${j.count} জন পড়া হয়েছে — নতুন ${j.new}, হালনাগাদ ${j.updated}, আগে থেকে ছিল ${j.skipped}`+(Object.keys(j.unmapped||{}).length?` · ⚠ অজানা গ্লিফ: ${Object.keys(j.unmapped).join(", ")}`:"");
+    }catch(e){ line.textContent="❌ "+f.name+": "+e.message; }
+  }
+  await loadSources();
+}
+$("#file").addEventListener("change",e=>{uploadPDFs([...e.target.files]);e.target.value="";});
+const drop=$("#drop");
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>uploadPDFs([...e.dataTransfer.files].filter(f=>/\.pdf$/i.test(f.name))));
+$("#srcwrap").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-del]"); if(!b) return;
+  if(!confirm("এই তালিকা ও এর ভোটারদের সরানো হবে। নিশ্চিত?")) return;
+  await api("/api/sources/"+b.dataset.del,{method:"DELETE"}); loadSources();
+});
+$("#rescan").addEventListener("click",async()=>{try{const r=await api("/api/rescan",{method:"POST"}); toast(r.length+" টি ফাইল দেখা হয়েছে");}catch(e){toast(e.message);} loadSources();});
+$("#reparse").addEventListener("click",async()=>{
+  toast("পার্স হচ্ছে… একটু অপেক্ষা করুন");
+  try{const r=await api("/api/reparse",{method:"POST"}); toast(r.reparsed.length+" টি তালিকা হালনাগাদ"+(r.missing_pdf.length?` · ${r.missing_pdf.length} টির PDF পাওয়া যায়নি (আবার আপলোড করুন)`:""));}catch(e){toast(e.message);}
+  loadSources();
+});
+$("#restore").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{const j=await api("/api/restore",{method:"POST",body:f}); toast(j.added+" জন নতুন যোগ হয়েছে");}catch(err){toast(err.message);}
+  loadSources();
+});
+loadSources();
+</script>
+</body>
+</html>
