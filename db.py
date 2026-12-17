@@ -12,8 +12,10 @@ import threading
 from textnorm import fold, norm, skel
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(BASE, "data")
-PDFS = os.path.join(BASE, "pdfs")
+# On a host with a persistent disk (e.g. Render) set VOTER_DATA_DIR=/var/data: database, PDFs and temp files go there.
+_DD = os.environ.get("VOTER_DATA_DIR")
+DATA = _DD or os.path.join(BASE, "data")
+PDFS = os.path.join(DATA, "pdfs") if _DD else os.path.join(BASE, "pdfs")
 DB_PATH = os.environ.get("VOTER_DB", os.path.join(DATA, "voters.db"))
 SCHEMA_VERSION = 3
 PARSER_VERSION = 2   # bump whenever build_voter_index.py output changes

@@ -1,0 +1,24 @@
+# Render Blueprint. Needs a paid instance because a persistent disk is required to keep your data.
+services:
+  - type: web
+    name: voter-search
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py --no-browser
+    healthCheckPath: /login
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: HOST
+        value: 0.0.0.0
+      - key: VOTER_DATA_DIR
+        value: /var/data
+      - key: VOTER_ADMIN_PASSWORD
+        sync: false
+      - key: VOTER_VIEW_PASSWORD
+        sync: false
+    disk:
+      name: voter-data
+      mountPath: /var/data
+      sizeGB: 1

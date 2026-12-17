@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
-"""Local voter-list server.   python server.py   ->  http://127.0.0.1:8765"""
+"""Voter-list server.   python server.py   ->  http://127.0.0.1:8765
+
+Passwords (optional but REQUIRED before exposing the server to anyone else):
+  VOTER_ADMIN_PASSWORD   full access: search + upload PDFs + delete + backup/export
+  VOTER_VIEW_PASSWORD    search only
+"""
+import hmac
+import html
+import http.cookies
 import json
 import os
+import secrets
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,17 +23,42 @@ import db
 import ingest
 
 PORT = int(os.environ.get("PORT", 8765))
+HOST = os.environ.get("HOST", "127.0.0.1")
 APP = os.path.join(db.BASE, "app.html")
 MAX_UPLOAD = 300 * 1024 * 1024
 PAGES = {"/upload": ("upload.html", "text/html; charset=utf-8"),
          "/common.css": ("common.css", "text/css; charset=utf-8"),
          "/common.js": ("common.js", "application/javascript; charset=utf-8")}
+PUBLIC_PATHS = {"/common.css", "/common.js", "/favicon.ico"}          # no secrets in these
+ADMIN_ONLY_GET = {"/upload", "/api/sources", "/api/backup", "/api/export.csv"}
+
+ADMIN_PW = os.environ.get("VOTER_ADMIN_PASSWORD", "")
+VIEW_PW = os.environ.get("VOTER_VIEW_PASSWORD", "")
+AUTH = bool(ADMIN_PW or VIEW_PW)
+SESSION_TTL = 12 * 3600
+SESS = {}      # token -> (role, expiry)
+FAILS = {}     # ip -> {"n": failures, "first": ts, "until": blocked-until ts}
+SLOCK = threading.Lock()
+MAX_FAILS, WINDOW, BLOCK = 5, 600, 600
+
+
+def login_page(msg=""):
+    err = f'<p class="warn">{html.escape(msg)}</p>' if msg else ""
+    return f"""<!doctype html><html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>লগইন</title>
+<link rel="stylesheet" href="/common.css"></head><body><div class="wrap" style="max-width:420px">
+<header><h1>🔒 ভোটার তালিকা</h1><div class="hint" style="margin:0">চালিয়ে যেতে পাসওয়ার্ড দিন</div></header>
+<form class="panel" method="post" action="/login">{err}
+<label class="grid" style="display:block"><span class="sub">পাসওয়ার্ড</span>
+<input type="password" name="password" autofocus autocomplete="current-password" required></label>
+<div class="row"><button class="primary" type="submit">প্রবেশ করুন</button></div></form></div></body></html>"""
 
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    # ---------------------------------------------------------------- helpers
     def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode("utf8")
@@ -33,14 +68,57 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
+    def _redirect(self, loc, headers=None, code=302):
+        self._send(code, b"", "text/plain", {"Location": loc, **(headers or {})})
+
     def _params(self):
         u = urllib.parse.urlparse(self.path)
         return u.path, {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+
+    def _ip(self):
+        xff = self.headers.get("X-Forwarded-For")
+        return xff.split(",")[0].strip() if xff else self.client_address[0]
+
+    def _token(self):
+        c = http.cookies.SimpleCookie()
+        try:
+            c.load(self.headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            return None
+        m = c.get("vs")
+        return m.value if m else None
+
+    def _role(self):
+        """'admin' | 'viewer' | None (not logged in)."""
+        if not AUTH:
+            return "admin"
+        tok = self._token()
+        with SLOCK:
+            s = SESS.get(tok) if tok else None
+            if s and s[1] > time.time():
+                return s[0]
+            if s:
+                SESS.pop(tok, None)
+        return None
+
+    def _cookie(self, value, max_age):
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return {"Set-Cookie": f"vs={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"}
+
+    def _deny(self, role, api):
+        if role is None:
+            return self._send(401, {"error": "লগইন করুন"}) if api else self._redirect("/login")
+        return self._send(403, {"error": "এই কাজের অনুমতি নেই"}) if api else \
+            self._send(403, "<meta charset=utf-8>এই পেজ শুধু অ্যাডমিনের জন্য। <a href='/'>অনুসন্ধানে ফিরুন</a>",
+                       "text/html; charset=utf-8")
 
     def _body_to_file(self, suffix):
         n = int(self.headers.get("Content-Length", 0))
@@ -63,14 +141,73 @@ class H(BaseHTTPRequestHandler):
             return False
         return True
 
+    # ---------------------------------------------------------------- login
+    def _login(self):
+        ip, now = self._ip(), time.time()
+        with SLOCK:
+            f = FAILS.get(ip)
+            wait = int(f["until"] - now) if f and f["until"] > now else 0
+        if wait:
+            return self._send(429, login_page(f"অনেকবার ভুল হয়েছে। {wait // 60 + 1} মিনিট পরে চেষ্টা করুন।"),
+                              "text/html; charset=utf-8")
+        n = int(self.headers.get("Content-Length", 0))
+        if n > 4096:
+            return self._send(400, {"error": "too large"})
+        form = urllib.parse.parse_qs(self.rfile.read(n).decode("utf8", "replace"))
+        pw = form.get("password", [""])[0].encode()
+        is_admin = bool(ADMIN_PW) and hmac.compare_digest(pw, ADMIN_PW.encode())
+        is_view = bool(VIEW_PW) and hmac.compare_digest(pw, VIEW_PW.encode())
+        role = "admin" if is_admin else ("viewer" if is_view else None)
+        with SLOCK:
+            if role is None:
+                f = FAILS.get(ip) or {"n": 0, "first": now, "until": 0}
+                if now - f["first"] > WINDOW:
+                    f = {"n": 0, "first": now, "until": 0}
+                f["n"] += 1
+                if f["n"] >= MAX_FAILS:
+                    f.update(until=now + BLOCK, n=0, first=now)
+                FAILS[ip] = f
+            else:
+                FAILS.pop(ip, None)
+                tok = secrets.token_urlsafe(32)
+                SESS[tok] = (role, now + SESSION_TTL)
+                for k in [k for k, v in SESS.items() if v[1] < now]:
+                    SESS.pop(k, None)
+        if role is None:
+            return self._send(401, login_page("ভুল পাসওয়ার্ড"), "text/html; charset=utf-8")
+        self._redirect("/", self._cookie(tok, SESSION_TTL), 303)
+
+    # ---------------------------------------------------------------- GET
     def do_GET(self):
         path, p = self._params()
         try:
-            if path in ("/", "/index.html"):
-                return self._send(200, open(APP, "rb").read(), "text/html; charset=utf-8")
-            if path in PAGES:   # fixed whitelist: upload page + shared css/js
+            if path == "/login":
+                return self._redirect("/") if not AUTH or self._role() else \
+                    self._send(200, login_page(), "text/html; charset=utf-8")
+            if path == "/logout":
+                with SLOCK:
+                    SESS.pop(self._token(), None)
+                return self._redirect("/login" if AUTH else "/", self._cookie("", 0))
+            if path in PUBLIC_PATHS:
+                if path == "/favicon.ico":
+                    return self._send(204, b"")
                 fn, ctype = PAGES[path]
                 return self._send(200, open(os.path.join(db.BASE, fn), "rb").read(), ctype)
+
+            role = self._role()
+            api = path.startswith("/api/")
+            if role is None:
+                return self._deny(None, api)
+            if path in ADMIN_ONLY_GET and role != "admin":
+                return self._deny(role, api)
+
+            if path in ("/", "/index.html"):
+                return self._send(200, open(APP, "rb").read(), "text/html; charset=utf-8")
+            if path in PAGES:
+                fn, ctype = PAGES[path]
+                return self._send(200, open(os.path.join(db.BASE, fn), "rb").read(), ctype)
+            if path == "/api/me":
+                return self._send(200, {"role": role, "auth": AUTH})
             if path == "/api/search":
                 return self._send(200, db.search(p))
             if path == "/api/facets":
@@ -90,14 +227,18 @@ class H(BaseHTTPRequestHandler):
                     os.remove(tmp)
                 return self._send(200, data, "application/octet-stream",
                                   {"Content-Disposition": 'attachment; filename="voters-backup.db"'})
-            if path == "/favicon.ico":
-                return self._send(204, b"")
             self._send(404, {"error": "not found"})
         except Exception as e:
             self._send(500, {"error": str(e)})
 
+    # ---------------------------------------------------------------- POST / DELETE (admin only)
     def do_POST(self):
         path, _ = self._params()
+        if path == "/login" and AUTH:
+            return self._login()
+        role = self._role()
+        if role != "admin":
+            return self._deny(role, True)
         if not self._guard():
             return
         try:
@@ -144,6 +285,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path, _ = self._params()
+        role = self._role()
+        if role != "admin":
+            return self._deny(role, True)
         if not self._guard():
             return
         if path.startswith("/api/sources/"):
@@ -151,12 +295,26 @@ class H(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
 
+def check_config():
+    if AUTH:
+        if not ADMIN_PW:
+            sys.exit("VOTER_VIEW_PASSWORD একা দেওয়া যায় না; VOTER_ADMIN_PASSWORD-ও সেট করুন।")
+        for name, pw in (("VOTER_ADMIN_PASSWORD", ADMIN_PW), ("VOTER_VIEW_PASSWORD", VIEW_PW)):
+            if pw and len(pw) < 8:
+                sys.exit(f"{name} কমপক্ষে ৮ অক্ষরের হতে হবে।")
+        if VIEW_PW and VIEW_PW == ADMIN_PW:
+            sys.exit("অ্যাডমিন ও দেখার পাসওয়ার্ড আলাদা হতে হবে।")
+    elif HOST not in ("127.0.0.1", "localhost", "::1"):
+        sys.exit("পাসওয়ার্ড ছাড়া এই সার্ভার নেটওয়ার্কে খোলা যাবে না। VOTER_ADMIN_PASSWORD সেট করুন।")
+
+
 if __name__ == "__main__":
+    check_config()
     db.init()
-    n = db.facets()["total"]
-    print(f"ডেটাবেস: {db.DB_PATH}  ({n} ভোটার)")
-    # localhost only: this data is personal and must not be exposed on the network
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    print(f"ডেটাবেস: {db.DB_PATH}  ({db.facets()['total']} ভোটার)")
+    print("লগইন:", "চালু (অ্যাডমিন" + (" + দর্শক" if VIEW_PW else "") + ")" if AUTH else
+          "বন্ধ — শুধু আপনার নিজের কম্পিউটার থেকে ব্যবহার করুন")
+    srv = ThreadingHTTPServer((HOST, PORT), H)
     url = f"http://127.0.0.1:{PORT}"
     print("খুলুন:", url, " (বন্ধ করতে Ctrl+C)")
     if "--no-browser" not in sys.argv:
