@@ -11,6 +11,7 @@ import http.cookies
 import json
 import os
 import secrets
+import socket
 import sys
 import tempfile
 import threading
@@ -23,7 +24,14 @@ import db
 import ingest
 
 PORT = int(os.environ.get("PORT", 8765))
-HOST = os.environ.get("HOST", "127.0.0.1")
+
+
+def _clean(v):
+    return (v or "").strip().strip("'\"").strip()
+
+
+# Render sets RENDER=true: listen on all interfaces there (a password is mandatory, see check_config)
+HOST = _clean(os.environ.get("HOST")) or ("0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1")
 APP = os.path.join(db.BASE, "app.html")
 MAX_UPLOAD = 300 * 1024 * 1024
 PAGES = {"/upload": ("upload.html", "text/html; charset=utf-8"),
@@ -314,7 +322,13 @@ if __name__ == "__main__":
     print(f"ডেটাবেস: {db.DB_PATH}  ({db.facets()['total']} ভোটার)")
     print("লগইন:", "চালু (অ্যাডমিন" + (" + দর্শক" if VIEW_PW else "") + ")" if AUTH else
           "বন্ধ — শুধু আপনার নিজের কম্পিউটার থেকে ব্যবহার করুন")
-    srv = ThreadingHTTPServer((HOST, PORT), H)
+    try:
+        srv = ThreadingHTTPServer((HOST, PORT), H)
+    except socket.gaierror as e:      # HOST was typed wrongly (space, URL, ...)
+        if not AUTH:
+            sys.exit(f"HOST '{HOST}' ঠিক নয় ({e})। খালি রাখুন বা 0.0.0.0 দিন।")
+        print(f"⚠ HOST '{HOST}' ঠিক নয় ({e}); 0.0.0.0 ধরে চালাচ্ছি")
+        srv = ThreadingHTTPServer(("0.0.0.0", PORT), H)
     url = f"http://127.0.0.1:{PORT}"
     print("খুলুন:", url, " (বন্ধ করতে Ctrl+C)")
     if "--no-browser" not in sys.argv:
