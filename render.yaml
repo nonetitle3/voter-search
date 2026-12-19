@@ -18,6 +18,16 @@ services:
         sync: false
       - key: VOTER_VIEW_PASSWORD
         sync: false
+      # recommended backup: a SEPARATE PRIVATE GitHub repo (see README)
+      - key: GITHUB_BACKUP_REPO
+        sync: false
+      - key: GITHUB_BACKUP_TOKEN
+        sync: false
+      # alternative: Google Drive (see README)
+      - key: GDRIVE_FILE_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
     disk:
       name: voter-data
       mountPath: /var/data

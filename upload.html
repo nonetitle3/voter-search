@@ -37,6 +37,14 @@
     </div>
     <div class="hint">⚠ Codespace মুছে গেলে ডেটাও যায়। মাঝে মাঝে ব্যাকআপ ডাউনলোড করে রাখুন; “ফেরত আনুন” শুধু নতুন ভোটার যোগ করে, আগেরগুলো মুছে না।</div>
   </div>
+  <div class="panel" id="drivepanel">
+    <h2>৪. ক্লাউড ব্যাকআপ (স্বয়ংক্রিয়)</h2>
+    <div id="driveinfo" class="hint" style="margin-top:0"></div>
+    <div class="row" id="driverow" style="display:none">
+      <button id="drvBackup" class="primary">এখনই সেভ করুন</button>
+      <button id="drvRestore">ব্যাকআপ থেকে ফেরত আনুন</button>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="/common.js"></script>
@@ -86,7 +94,34 @@ $("#restore").addEventListener("change",async e=>{
   try{const j=await api("/api/restore",{method:"POST",body:f}); toast(j.added+" জন নতুন যোগ হয়েছে");}catch(err){toast(err.message);}
   loadSources();
 });
-loadSources();
+async function loadDrive(){
+  let d; try{d=await api("/api/cloud");}catch(e){return;}
+  const box=$("#driveinfo");
+  if(!d.enabled){
+    const g=d.github||{}, v=d.drive||{}, w=[];
+    if(g.configured_repo&&!g.configured_token) w.push("GITHUB_BACKUP_TOKEN দেওয়া হয়নি");
+    if(g.configured_token&&!g.configured_repo) w.push("GITHUB_BACKUP_REPO ঠিক নয় (owner/repo লিখুন)");
+    if(v.configured_id&&!v.configured_key) w.push("Google কী (JSON) পড়া যায়নি");
+    box.innerHTML="বন্ধ আছে। Render-এর মতো ডিস্কহীন সার্ভারে ডেটা স্থায়ী রাখতে <b>GitHub</b> (কার্ড লাগে না): <code>GITHUB_BACKUP_REPO</code> + <code>GITHUB_BACKUP_TOKEN</code>, অথবা <b>Google Drive</b>: <code>GDRIVE_FILE_ID</code> + <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> সেট করুন (README-তে ধাপ আছে)।"+
+      (w.length?`<br><span class="warn">⚠ ${esc(w.join(" · "))}</span>`:"");
+    $("#driverow").style.display="none"; return;
+  }
+  const where=d.provider==="github"?`GitHub রিপোজিটরি <code>${esc(d.repo)}</code>`:`Google Drive (অ্যাকাউন্ট <code>${esc(d.account)}</code>)`;
+  box.innerHTML=`চালু ✓ — ${where}<br>ডেটা বদলালে নিজে থেকে সেভ হয়, রিস্টার্টে খালি থাকলে নিজে ফিরে আসে।<br>শেষ সফল সেভ/রিস্টোর: <b>${esc(d.last_ok||"এখনো হয়নি")}</b>`+
+    (d.last_error?`<br><span class="warn">⚠ ${esc(d.last_error)}</span>`:"");
+  $("#driverow").style.display="flex";
+}
+$("#drvBackup").addEventListener("click",async()=>{
+  toast("সেভ হচ্ছে…");
+  try{const r=await api("/api/cloud/backup",{method:"POST"}); toast(r.skipped?"ডেটা খালি, সেভ করা হয়নি":"সেভ হয়েছে");}catch(e){toast(e.message);}
+  loadDrive();
+});
+$("#drvRestore").addEventListener("click",async()=>{
+  if(!confirm("ক্লাউড ব্যাকআপ থেকে নতুন ভোটার যোগ হবে (আগেরগুলো মুছবে না)। চালাবেন?")) return;
+  try{const r=await api("/api/cloud/restore",{method:"POST"}); toast(r.empty?"ব্যাকআপ ফাইল খালি/নেই":r.added+" জন নতুন যোগ হয়েছে");}catch(e){toast(e.message);}
+  loadDrive(); loadSources();
+});
+loadSources(); loadDrive();
 </script>
 </body>
 </html>

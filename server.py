@@ -20,6 +20,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import cloud
 import db
 import ingest
 
@@ -38,7 +39,7 @@ PAGES = {"/upload": ("upload.html", "text/html; charset=utf-8"),
          "/common.css": ("common.css", "text/css; charset=utf-8"),
          "/common.js": ("common.js", "application/javascript; charset=utf-8")}
 PUBLIC_PATHS = {"/common.css", "/common.js", "/favicon.ico"}          # no secrets in these
-ADMIN_ONLY_GET = {"/upload", "/api/sources", "/api/backup", "/api/export.csv"}
+ADMIN_ONLY_GET = {"/upload", "/api/sources", "/api/backup", "/api/export.csv", "/api/cloud"}
 
 ADMIN_PW = os.environ.get("VOTER_ADMIN_PASSWORD", "")
 VIEW_PW = os.environ.get("VOTER_VIEW_PASSWORD", "")
@@ -222,6 +223,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, db.facets())
             if path == "/api/sources":
                 return self._send(200, db.list_sources())
+            if path == "/api/cloud":
+                return self._send(200, cloud.status())
             if path == "/api/export.csv":
                 return self._send(200, db.export_csv(p), "text/csv; charset=utf-8",
                                   {"Content-Disposition": 'attachment; filename="voters.csv"'})
@@ -261,6 +264,8 @@ class H(BaseHTTPRequestHandler):
                     if open(tmp, "rb").read(5) != b"%PDF-":
                         return self._send(400, {"error": "এটা PDF নয়"})
                     res = ingest.ingest_pdf(tmp, name)
+                    if res["status"] == "ok":
+                        cloud.schedule_backup()
                     if res["status"] == "ok":  # keep the original for re-processing
                         dest = os.path.join(db.PDFS, name)
                         base, ext = os.path.splitext(name)
@@ -278,13 +283,22 @@ class H(BaseHTTPRequestHandler):
                 if not tmp:
                     return self._send(400, {"error": "ফাইল খালি বা অতিরিক্ত বড়"})
                 try:
-                    return self._send(200, {"added": db.restore_merge(tmp)})
+                    added = db.restore_merge(tmp)
+                    cloud.schedule_backup()
+                    return self._send(200, {"added": added})
                 finally:
                     os.remove(tmp)
             if path == "/api/reparse":
-                return self._send(200, ingest.reparse_all())
+                r = ingest.reparse_all(); cloud.schedule_backup()
+                return self._send(200, r)
             if path == "/api/rescan":
-                return self._send(200, ingest.sync_folder())
+                r = ingest.sync_folder(); cloud.schedule_backup()
+                return self._send(200, r)
+            if path == "/api/cloud/backup":
+                return self._send(200, cloud.backup_now())
+            if path == "/api/cloud/restore":
+                r = cloud.restore_now(); cloud.schedule_backup()
+                return self._send(200, r)
             self._send(404, {"error": "not found"})
         except ValueError as e:
             self._send(400, {"error": str(e)})
@@ -299,7 +313,9 @@ class H(BaseHTTPRequestHandler):
         if not self._guard():
             return
         if path.startswith("/api/sources/"):
-            return self._send(200, {"removed": db.remove_source(path.rsplit("/", 1)[1])})
+            r = db.remove_source(path.rsplit("/", 1)[1])
+            cloud.schedule_backup()
+            return self._send(200, {"removed": r})
         self._send(404, {"error": "not found"})
 
 
@@ -319,9 +335,11 @@ def check_config():
 if __name__ == "__main__":
     check_config()
     db.init()
+    cloud.restore_if_empty()
     print(f"ডেটাবেস: {db.DB_PATH}  ({db.facets()['total']} ভোটার)")
     print("লগইন:", "চালু (অ্যাডমিন" + (" + দর্শক" if VIEW_PW else "") + ")" if AUTH else
           "বন্ধ — শুধু আপনার নিজের কম্পিউটার থেকে ব্যবহার করুন")
+    print("ক্লাউড ব্যাকআপ:", {"github": "চালু (GitHub)", "drive": "চালু (Google Drive)"}.get(cloud.name(), "বন্ধ"))
     try:
         srv = ThreadingHTTPServer((HOST, PORT), H)
     except socket.gaierror as e:      # HOST was typed wrongly (space, URL, ...)
